@@ -11,3 +11,6 @@ proxy
 hosts
 IP
 IPv6
+iputils
+net
+……
