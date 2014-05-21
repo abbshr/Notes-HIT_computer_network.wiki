@@ -6,8 +6,8 @@
 所谓停等协议，即发送方每发送一个报文段将等待接收方的确认报文，直到接收到了ACK之后才继续传送下一个，接收到错误的ACK或超时均重传。
 
 #### Node规范
-+ [UDP/datagram]()
-+ [standard input]()
++ [UDP/datagram](http://nodejs.org/api/dgram.html)
++ [standard input](http://nodejs.org/api/process.html#process_process_stdin)
 
 #### 实验内容
 既然是模拟，也就是说网络拥塞、报文丢失、正确接收等等都是人为模拟的。
