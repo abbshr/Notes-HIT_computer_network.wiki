@@ -43,26 +43,30 @@ process.stdin.on('readable', function () {
 ```
 sent = false; // 初始化为未发送
 
+seqnum = 0; // 初始化序号
 ...
 ...
 // 在接收数据事件中
-switch (msg) {
-  case 'a':
-    // 收到ACK分组，则允许发送下一个报文段
-    sent = false;
-    // 恢复标准输入流的读取
-    process.stdin.resume();
-    break;
-  case 'b':
-  case 'c':
-    console.log('retry sending now...');
-    // 重试传输当前的报文段
-    sent = true;
-    process.stdin.pause();
-    dgram_send.send(buf, 0, buf.length, target.PORT, target.ADDRESS);
-    timeout_flag = setTimeout(timeout_cb, 1000 * 5);
-    break;
-}
+  switch (msg) {
+    case 'a':
+      if (seqnum == (ack_seq + 1) % 2) {
+        // 如果收到正确回应，恢复标准输入
+        sent = false;
+        process.stdin.resume();
+        break;
+      }
+    case 'b':
+    case 'c':
+    default:
+      console.log('retry now...');
+      // 如果未接收到，仍阻塞输入
+      sent = true;
+      process.stdin.pause();
+      // 并重发当前分组
+      dgram_send.send(buf, 0, buf.length, target.PORT, target.ADDRESS);
+      timeout_flag = setTimeout(timeout_cb, 1000 * S);
+      break;
+  }
 
 ...
 ...
@@ -73,9 +77,20 @@ function readable_cb() {
   input = process.stdin.read();
   if (!input) return;
   buf = new Buffer(input);
-  // 发送输入的数据
+  ……
+  ……
+  /* seqnum做模2运算 */
+  var buf_seqnum = new Buffer(1);
+  buf_seqnum.writeInt8(seqnum++, 0);
+  /* 连接seqnum和数据 */
+  /* |1 byte seq|---data---| */
+  buf = Buffer.concat([buf_seqnum, buf]);
   dgram_send.send(buf, 0, buf.length, target.PORT, target.ADDRESS);
-  // 同时设置sent为已发送
+  // 一旦发送了分组，就重置引用计数器（后面提到其作用）
+  ref = 1;
+  seqnum %= 2;
+  timeout_flag = setTimeout(timeout_cb, 1000 * S);
+  // 发送完当前分组后，阻塞标准输入。
   sent = true;
 }
 ```
@@ -118,5 +133,91 @@ function timeout_cb() {
 最开始base与nextseqnum序号相同，每发送一个新的分组nextseqnum就后跳一位，但`nextseqnum - base`不能超过`N`，这就限制了连续发送分组的数量。而每当接收到正确范围内的ack分组时，base跳到`ack_seq + 1`的位置，使窗口也随之后移`ack_seq - base + 1`位。如果收到不期望的ack或超时信号，则重传窗口中缓存的所有分组。
 
 **计时器的设置**：发送最初分组（并不是仅仅是指第一个分组，而是`base == nextseqnum`）时，启动计时器。每次收到正确范围内的ack时，停止计时器，并检查窗口的缓存分组，如果`base ！= nextseqnum`，说明仍有已发送但未确认的分组在窗口缓存中，这时再次重启计时器。每次超时后也会重启计时器。
+
+核心代码集中在发送方，
+
+```
+// minuim not verify seqnum
+var base = 0;
+// next seqnum
+var nextseqnum = 0;
+// window size, default to 10
+var N = 10;
+// seqnum segment size, 
+// N <= 2 ^k - 1, default to 8 (1 byte)
+var k = 8;
+
+// buffer window
+var buffer_window = [];
+
+……
+……
+
+  switch (msg) {
+    // 意味发送ACK，注意这里没有NAK
+    case 'a':
+      console.log('recive:', msg, ', ack_seq:', ack_seq);
+      // 如果ack序号在尚未确认的序号范围内
+      if (base <= ack_seq && nextseqnum > ack_seq) {
+        // 窗口滑动到 'ack_seq + 1'
+        buffer_window = buffer_window.slice(ack_seq - base + 1);
+        // base跳跃
+        base = ack_seq + 1;
+        // 先停止计时器
+        clearTimeout(timeout_flag);
+        // 如果窗口中仍有已发送但未确认的分组，重启计时器
+        if (base != nextseqnum) 
+          timeout_flag = setTimeout(timeout_cb, 1000 * S);
+        process.stdin.resume();
+        // break 在if中，如果收到不满足此条件的分组统统送到下一条件，也就是重发窗口中分组
+        break;
+      }
+    // 超时或ACK有误
+    default:
+      console.log('request timeout & now resending packet...');
+      process.stdin.pause();
+      // 重发缓存的分组
+      buffer_window.forEach(function (buf, i) {
+        dgram_send.send(buf, 0, buf.length, target.PORT, target.ADDRESS);
+      });
+      // 为缓存中第一个分组设置计时器
+      timeout_flag = setTimeout(timeout_cb, 1000 * S);
+      break;
+  }
+```
+
+处理发送部分的代码：
+
+```
+function handle_input_cb() {
+  // 如果发送的分组数量达到上限，则暂时禁止再次发送，直到base跳跃
+  if (nextseqnum > base + N - 1) {
+    console.log('has been up to max window size limit');
+    return process.stdin.pause();
+  }
+  input = process.stdin.read();
+  if (!input) return;
+  buf = new Buffer(input);
+  // get the data
+  Array.prototype.pop.call(buf);
+  /* segment struct:
+  * |1 byte seq|---data---|
+  */
+  // concat with the seqnum
+  var buf_nextseqnum = new Buffer(1);
+  buf_nextseqnum.writeUInt8(nextseqnum, 0);
+  buf = Buffer.concat([buf_nextseqnum, buf]);
+  dgram_send.send(buf, 0, buf.length, target.PORT, target.ADDRESS);
+  // 将当前发送的分组缓存起来
+  buffer_window[nextseqnum - base] = buf;
+  // 重置引用计数器（和上一个实验的作用一样）
+  ref = 1;
+  // 为缓存中的首个分组设置计时器
+  if (base == nextseqnum)
+    timeout_flag = setTimeout(timeout_cb, 1000 * S);
+  // 在 [0, 2 ^k - 1] （模2^k）范围内增加nextseqnum
+  nextseqnum = ++nextseqnum % (2 << (k - 1));
+}
+```
 
 **完整代码见repo的子目录[experiment_1](https://github.com/abbshr/Notes-HIT_computer_network/tree/master/experiment_1)。**
