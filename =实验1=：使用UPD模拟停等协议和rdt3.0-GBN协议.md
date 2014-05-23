@@ -115,5 +115,8 @@ function timeout_cb() {
 
 而接收方仅需要维护一个`expectedseqnum`变量，用来保存期望获取的下一个序号。
 
+最开始base与nextseqnum序号相同，每发送一个新的分组nextseqnum就后跳一位，但`nextseqnum - base`不能超过`N`，这就限制了连续发送分组的数量。而每当接收到正确范围内的ack分组时，base跳到`ack_seq + 1`的位置，使窗口也随之后移`ack_seq - base + 1`位。如果收到不期望的ack或超时信号，则重传窗口中缓存的所有分组。
+
+**计时器的设置**：发送最初分组（并不是仅仅是指第一个分组，而是seqnum == base == nextseqnum）时，启动计时器。每次收到正确范围内的ack时，停止计时器，并检查窗口的缓存分组，如果`base ！= nextseqnum`，说明仍有已发送但未确认的分组在窗口缓存中，这时再次重启计时器。每次超时后也会重启计时器。
 
 **完整代码见repo的子目录`experiment_1`。**
