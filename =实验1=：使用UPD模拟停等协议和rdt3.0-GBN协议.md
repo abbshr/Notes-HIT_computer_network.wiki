@@ -119,4 +119,4 @@ function timeout_cb() {
 
 **计时器的设置**：发送最初分组（并不是仅仅是指第一个分组，而是`base == nextseqnum`）时，启动计时器。每次收到正确范围内的ack时，停止计时器，并检查窗口的缓存分组，如果`base ！= nextseqnum`，说明仍有已发送但未确认的分组在窗口缓存中，这时再次重启计时器。每次超时后也会重启计时器。
 
-**完整代码见repo的子目录`[experiment_1](https://github.com/abbshr/Notes-HIT_computer_network/tree/master/experiment_1)`。**
+**完整代码见repo的子目录[experiment_1](https://github.com/abbshr/Notes-HIT_computer_network/tree/master/experiment_1)。**
