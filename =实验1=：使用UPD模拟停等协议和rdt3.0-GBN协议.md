@@ -172,8 +172,8 @@ var buffer_window = [];
         // break 在if中，如果收到不满足此条件的分组统统送到下一条件，也就是重发窗口中分组
         break;
       }
-    // 超时或ACK有误
-    default:
+    // 超时
+    case 'c':
       console.log('request timeout & now resending packet...');
       process.stdin.pause();
       // 重发缓存的分组
@@ -183,6 +183,7 @@ var buffer_window = [];
       // 为缓存中第一个分组设置计时器
       timeout_flag = setTimeout(timeout_cb, 1000 * S);
       break;
+    // 如果序号有误，默认不理会
   }
 ```
 
@@ -221,3 +222,8 @@ function handle_input_cb() {
 ```
 
 **完整代码见repo的子目录[experiment_1](https://github.com/abbshr/Notes-HIT_computer_network/tree/master/experiment_1)。**
+
+## update
+实验课上老师说最好是auto实现模拟，而不是人工模拟，所以说，代码中就不要出现`switch...case`了。可以写一个函数，随机的做出情景，模拟各种网络环境。
+
+改写后的auto代码已经push到master分支～（之前的人工代码，查看commit历史）
