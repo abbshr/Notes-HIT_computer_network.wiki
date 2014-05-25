@@ -6,6 +6,7 @@ curl
 ssh
 openvpn
 iptables
+网络设备配置
 arp
 proxy
 hosts
