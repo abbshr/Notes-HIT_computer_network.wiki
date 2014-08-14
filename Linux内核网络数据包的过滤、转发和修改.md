@@ -1,13 +1,16 @@
-Linux下有好几个网络数据控制工具，最知名也最强悍的当属iptables，这货是netfilter团队开发的基于netfilter核心框架的防火墙，允许通过用户态的程序控制操作系统内核的网络数据包的路由规则。
+Linux下有好几个网络数据控制工具，最知名也最强悍的当属iptables，这货是netfilter团队开发的基于netfilter核心架构的防火墙一部分，允许通过用户态的程序控制操作系统内核的网络数据包的路由规则。（Linux防火墙主要包括两个部分：一部分为netfilter，是内核过滤的基础架构；一部分为iptables，是用户态程序，用来编辑具体的过滤规则提供给内核netfilter。）
 
 #### iptables里面的几个基本概念
-##### 表（table）：
+##### 表（table）
+iptables的所有防火墙规则被保存在表中，默认有如下四个表：
 
-+ filter
-+ nat
-+ mangle
++ filter：过滤功能
++ nat：地址转换
++ mangle：修改数据包头信息
++ raw：数据包跟踪
 
-##### 规则链（chain）：
+##### 规则链（chain）
+每个表里又包含不同的链，那些具体的规则被分门别类到这几个链里：
 
 + PREROUTING
 + INPUT
@@ -15,11 +18,23 @@ Linux下有好几个网络数据控制工具，最知名也最强悍的当属ipt
 + OUTPUT
 + POSTROUTING
 
-##### 规则/命令（rule/command）：
+filter表有`INPUT`,`FORWARD`,`OUTPUT`链  
+nat表有`PREROUTING`,`INPUT`,`OUTPUT`,`POSTROUTING`链  
+mangle表包含以上所有链  
+raw表仅有`PREROUTING`和`OUTPUT`链
 
+##### 匹配规则/命令（rule/command）：
+来自网络的数据进入内核首先会被拆包，分析，从而得到包的头部信息字段。而规则就是指定字段匹配的数据包要跳转（jump，这里指虚拟的跳转，意为进入“目标”进行处理）到目标（target）。一个例子：
 
+```sh
+# 这就是一条匹配规则，表示匹配[网络层协议是tcp，目标ip地址为192.168.1.3，目标端口为8888]的数据包
+-p tcp -d 192.168.1.3 --dport 8888
+```
 
-##### 目标（target）：
+iptables包含超多规则的设置参数，这里不再赘述，具体请查阅`man iptables`。
+
+##### 目标（target）
+目标就是指派数据包的最终发落，匹配的数据包该做什么：
 
 + ACCEPT
 + REJECT
@@ -30,6 +45,8 @@ Linux下有好几个网络数据控制工具，最知名也最强悍的当属ipt
 + LOG
 + INPUT
 + OUTPUT
+
+ex: `iptables [-t filter] -A INPUT -p tcp -d 192.168.1.3 --dport 8888 -j REJECT`，`-j/--jump`后面指定的就是目标动作，有些目标动作后面还有可选项，以细化操作，如`-j DNAT --to 127.0.0.1:3000`。
 
 #### 相关的系统配置文件
 
@@ -51,4 +68,22 @@ pre-down iptables-restore < /etc/iptables.down.conf
 post-down iptables-save > /etc/iptables.down.conf
 ```
 
-#### begin！
+#### 几个实例
+
+```sh
+# 通过限制单位时间内通过的packet数量来防止ddos攻击
+iptables -A INPUT -m limit --limit 50/second --limit-burst 100 -j REJECT
+iptables -A INPUT -m limit --limit 1000/minute --limit-burst 100 -j REJECT
+
+# 单网卡做网络代理
+iptables -t nat -A PREROUTING -p tcp -d ${proxy} --dport ${proxy_port} -j DNAT --to ${destination}:${port};
+iptables -t nat -A POSTROUTING -p tcp -d ${destination} --dport ${port} -j SNAT --to ${proxy}:${proxy_port};
+iptables -t nat -A POSTROUTING -p tcp -s ${destination} --sport ${port} -j SNAT --to ${proxy}:${proxy_port};
+
+# 本机端口转发
+iptables -t nat -A OUTPUT -p tcp --dport ${1} -j DNAT --to 127.0.0.1:${2}
+iptables -t nat -A POSTROUTING -p tcp --dport ${1} -j DNAT --to 127.0.0.1:${2}
+
+# 负载均衡
+iptables -A PREROUTING -p tcp --dport ${1} -m state --state NEW -m nth --counter 0 --every ${2} --packet 0 -j DNAT --to-destination ${3}
+```
