@@ -69,9 +69,9 @@ DNS污染严重，想换DNS怎么办？
 
 系统管理员管理那么多主机，他是怎么做的？当然是靠ssh客户端了。
 
-#### 配置强大的iptables
+#### 使用iptables
 
-Linux下的防火墙，可以详细的配置各种packet转发规则等等等等。。。
+Linux下的防火墙，可以详细的配置各种packet转发规则等等等等。。。（详见[Linux内核网络数据包的过滤、转发和修改](https://github.com/abbshr/Notes-HIT_computer_network/wiki/Linux%E5%86%85%E6%A0%B8%E7%BD%91%E7%BB%9C%E6%95%B0%E6%8D%AE%E5%8C%85%E7%9A%84%E8%BF%87%E6%BB%A4%E3%80%81%E8%BD%AC%E5%8F%91%E5%92%8C%E4%BF%AE%E6%94%B9)）
 
 #### 使用iputils系列工具
 
