@@ -23,6 +23,8 @@ nat表有`PREROUTING`,`INPUT`,`OUTPUT`,`POSTROUTING`链
 mangle表包含以上所有链  
 raw表仅有`PREROUTING`和`OUTPUT`链
 
+对链的操作又分新建自定义链、删除自定义链以及修改，均可由参数配置。ex：`-N customchain`为新建一个自定义链。
+
 ##### 匹配规则/命令（rule/command）：
 来自网络的数据进入内核首先会被拆包，分析，从而得到包的头部信息字段。而规则就是指定字段匹配的数据包要跳转（jump，这里指虚拟的跳转，意为进入“目标”进行处理）到目标（target）。一个例子：
 
@@ -32,6 +34,8 @@ raw表仅有`PREROUTING`和`OUTPUT`链
 ```
 
 iptables包含超多规则的设置参数，这里不再赘述，具体请查阅`man iptables`。
+
+对链内规则的操作也分追加、删除、修改、插入等，同样在指定规则链处通过参数配置，ex：`-A INPUT`为INPUT链追加一条规则。
 
 ##### 目标（target）
 目标就是指派数据包的最终发落，匹配的数据包该做什么：
@@ -46,7 +50,7 @@ iptables包含超多规则的设置参数，这里不再赘述，具体请查阅
 + INPUT
 + OUTPUT
 
-ex: `iptables [-t filter] -A INPUT -p tcp -d 192.168.1.3 --dport 8888 -j REJECT`，`-j/--jump`后面指定的就是目标动作，有些目标动作后面还有可选项，以细化操作，如`-j DNAT --to 127.0.0.1:3000`。
+完整示例: `iptables [-t filter] -A INPUT -p tcp -d 192.168.1.3 --dport 8888 -j REJECT`，`-j/--jump`后面指定的就是目标动作，有些目标动作后面还有可选项，以细化操作，如`-j DNAT --to 127.0.0.1:3000`。
 
 #### 相关的系统配置文件
 
@@ -68,7 +72,7 @@ pre-down iptables-restore < /etc/iptables.down.conf
 post-down iptables-save > /etc/iptables.down.conf
 ```
 
-#### 几个实例
+#### 几个例子
 
 ```sh
 # 通过限制单位时间内通过的packet数量来防止ddos攻击
