@@ -4,19 +4,19 @@ iptables其实相当于操纵内核中`ip_tables`模块的接口，暴露给用�
 
 ```
                                                           
-                                                     <上层协议栈>------->[OUTPUT]
-                                                          |                |
-                                                   {规则匹配 ACCEPT} {规则匹配 ACCEPT}                   
-                                                          |                |       
-                                                       [INPUT]             |
-                                                          |                |          
-                                                     目标ip为本地           |          
-                                                          |                |          
-以太网帧--[拆包]-->解析的ip数据报--[PREROUTING]-->{规则匹配 ACCEPT}            |    
-                                                          |                |                 
-                                                     目标ip非本地       [POSTROUTING]-->{规则匹配 ACCEPT}-->待发送的ip数据报-->数据链路层                
-                                                          |                 |                 
-                                                      [FORWARD]----->{匹配规则 ACCEPT}
+                                <上层协议栈>------->[OUTPUT]
+                                     |                |
+                              {规则匹配 ACCEPT} {规则匹配 ACCEPT}
+                                     |                |
+                                  [INPUT]             |
+                                     |                |
+                                 目标ip为本地          |
+                                     |                |
+解析的ip数据报--[PREROUTING]-->{规则匹配 ACCEPT}   [POSTROUTING]-->{规则匹配 ACCEPT}-->ip数据报
+                                     |                 |
+                                目标ip非本地            |
+                                     |                 |
+                                 [FORWARD]----->{匹配规则 ACCEPT}
 ```
 
 #### iptables里面的几个基本概念
