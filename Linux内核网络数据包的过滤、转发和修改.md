@@ -12,9 +12,9 @@ iptables其实相当于操纵内核中`ip_tables`模块的接口，暴露给用�
                       |                |
                   目标ip为本地          |
                       |                |
-[PREROUTING]-->{规则匹配 ACCEPT}   [POSTROUTING]-->{规则匹配 ACCEPT}-->ip数据报
-     ^                |                 ^
-     |                |                 |
+[PREROUTING]-->{规则匹配 ACCEPT}   [POSTROUTING]-->{规则匹配 ACCEPT}
+     ^                |                 ^                |
+     |                |                 |          待发送的ip数据报
 解析的ip数据报     目标ip非本地            |
                       |                 |
                   [FORWARD]----->{匹配规则 ACCEPT}
