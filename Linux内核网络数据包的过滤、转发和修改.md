@@ -1,16 +1,33 @@
 Linux下有好几个网络数据控制工具，最知名也最强悍的当属iptables，这货是netfilter团队开发的基于netfilter核心架构的防火墙一部分，允许通过用户态的程序控制操作系统内核的网络数据包的路由规则。（Linux防火墙主要包括两个部分：一部分为netfilter，是内核过滤的基础架构；一部分为iptables，是用户态程序，用来编辑具体的过滤规则提供给内核netfilter。）
 
+iptables其实相当于操纵内核中`ip_tables`模块的接口，暴露给用户层。除了iptables，还有arptables和ebtables，分别过滤arp协议包和以太网帧。而iptables过滤ip数据报。这是netfilter提供的功能，netfilter将一些钩子函数（hook）关联到内核网络协议栈的网络层ip协议上，一旦有ip数据报经过，hook函数将拦截数据报并交由一系列函数处理，再决定该数据报的去留。而一系列Hooks的“挂载点”就是下面提到的**规则链（chain）**，下图展示了netfilter在网络层过滤ip数据报的简要流程：
+
+```
+                                                                                <传输层>
+                                                                                   | |
+                                                       [INPUT]-->{规则匹配 ACCEPT}--| |
+                                                          |                          |
+                                                     目标ip为本地                     |
+                                                          |                          |
+以太网帧--[拆包]-->进入的ip数据报--[PREROUTING]-->{规则匹配 ACCEPT}                      [OUTPUT]-->{规则匹配 ACCEPT}
+                                                          |                                  |
+                                                     目标ip非本地                             |
+                                                          |                                  |
+                                                      [FORWARD]-->{匹配规则 ACCEPT}-->[POSTROUTING]--{规则匹配 ACCEPT}-->待发送的ip数据报
+```
+
 #### iptables里面的几个基本概念
 ##### 表（table）
-iptables的所有防火墙规则被保存在表中，默认有如下四个表：
+iptables的所有防火墙规则被保存在表中，默认有如下五个表：
 
 + filter：过滤功能
 + nat：地址转换
 + mangle：修改数据包头信息
 + raw：数据包跟踪
++ security
 
 ##### 规则链（chain）
-每个表里又包含不同的链，那些具体的规则被分门别类到这几个链里：
+每个表里又包含不同的链，那些具体的规则被分门别类到这几个内置链里：
 
 + PREROUTING
 + INPUT
@@ -21,7 +38,8 @@ iptables的所有防火墙规则被保存在表中，默认有如下四个表：
 filter表有`INPUT`,`FORWARD`,`OUTPUT`链  
 nat表有`PREROUTING`,`INPUT`,`OUTPUT`,`POSTROUTING`链  
 mangle表包含以上所有链  
-raw表仅有`PREROUTING`和`OUTPUT`链
+raw表仅有`PREROUTING`和`OUTPUT`链  
+security表和filter有同样的链
 
 对链的操作又分新建自定义链、删除自定义链以及修改，均可由参数配置。ex：`-N customchain`为新建一个自定义链。
 
